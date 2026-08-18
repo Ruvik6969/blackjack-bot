@@ -1,0 +1,140 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Colour tokens.
+ *
+ * The chart colours are not hand-picked: the categorical/diverging slots come from
+ * a palette validated against the dark chart surface (#10161e) for colour-vision
+ * deficiency separation and 3:1 contrast. Only three hues clear the all-pairs gate,
+ * which is why every chart here either uses at most three hues or carries a direct
+ * label on each mark.
+ */
+:root {
+  color-scheme: dark;
+
+  --surface-0: #070a0f; /* page plane */
+  --surface-1: #10161e; /* chart + card surface */
+  --surface-2: #161d27;
+  --surface-3: #1e2732;
+
+  --text-primary: #ffffff;
+  --text-secondary: #c3c2b7;
+  --text-muted: #898781;
+
+  --grid: rgba(255, 255, 255, 0.07);
+  --axis: rgba(255, 255, 255, 0.14);
+  --hairline: rgba(255, 255, 255, 0.1);
+
+  /* Categorical / diverging chart slots (dark steps) */
+  --series-1: #3987e5; /* blue   — primary series, positive pole */
+  --series-2: #d95926; /* orange */
+  --series-3: #199e70; /* aqua   */
+  --series-neutral: #898781; /* diverging midpoint */
+  --series-negative: #e66767; /* red — negative pole */
+  --series-4: #d55181; /* magenta, only ever beside a direct label */
+
+  /* Sequential blue ramp, used for magnitude (deck composition, card odds) */
+  --seq-100: #cde2fb;
+  --seq-250: #86b6ef;
+  --seq-400: #3987e5;
+  --seq-550: #1c5cab;
+  --seq-700: #0d366b;
+
+  /* Status — reserved, never reused as a series colour */
+  --status-good: #0ca30c;
+  --status-warning: #fab219;
+  --status-serious: #ec835a;
+  --status-critical: #d03b3b;
+
+  /* Telegram supplies these; the fallbacks keep the app usable outside Telegram. */
+  --tg-accent: #3987e5;
+  --tg-accent-text: #ffffff;
+  --tg-hint: #898781;
+  --tg-safe-top: 0px;
+  --tg-safe-bottom: 0px;
+  --tg-font: system-ui;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--surface-0);
+  color: var(--text-primary);
+  font-family: var(--tg-font), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  overscroll-behavior-y: none;
+  /* Mini Apps must never scroll sideways: a horizontal overflow reads as a broken app. */
+  overflow-x: hidden;
+}
+
+/* Any wide content (tables, charts) scrolls inside its own box, never the page. */
+.scroll-x {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+@layer components {
+  .card {
+    @apply rounded-card border p-4;
+    background: var(--surface-1);
+    border-color: var(--hairline);
+  }
+
+  .card-tight {
+    @apply rounded-card border p-3;
+    background: var(--surface-1);
+    border-color: var(--hairline);
+  }
+
+  .section-title {
+    @apply text-[13px] font-semibold uppercase tracking-[0.09em];
+    color: var(--text-muted);
+  }
+
+  .hint {
+    @apply text-[13px] leading-snug;
+    color: var(--text-muted);
+  }
+
+  /* Touch targets stay at least 44px so they work with a thumb. */
+  .tap {
+    @apply min-h-[44px] select-none;
+    touch-action: manipulation;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Respect the user's reduced-motion preference and the in-app animation switch. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+[data-animations='off'] *,
+[data-animations='off'] *::before,
+[data-animations='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+}

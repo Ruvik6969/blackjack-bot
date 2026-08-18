@@ -1,0 +1,21 @@
+{
+  "name": "@bja/engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "UI-independent Blackjack math engine: exact probabilities, EV, basic strategy, counting, Monte Carlo",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}

@@ -1,0 +1,73 @@
+# Whole stack in one command:  docker compose up -d --build
+#
+# Reads its configuration from .env in this directory (copy .env.example first).
+# The database is the only stateful service; everything else can be rebuilt freely.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-blackjack}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blackjack}
+      POSTGRES_DB: ${POSTGRES_DB:-blackjack}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-blackjack} -d ${POSTGRES_DB:-blackjack}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      HOST: 0.0.0.0
+      BOT_TOKEN: ${BOT_TOKEN}
+      CORS_ORIGINS: ${CORS_ORIGINS}
+      ALLOW_DEV_AUTH: 'false'
+      INIT_DATA_MAX_AGE: ${INIT_DATA_MAX_AGE:-86400}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-300}
+      RATE_LIMIT_WINDOW: ${RATE_LIMIT_WINDOW:-1 minute}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-blackjack}:${POSTGRES_PASSWORD:-blackjack}@postgres:5432/${POSTGRES_DB:-blackjack}?schema=public
+    ports:
+      - '${PORT:-3001}:3001'
+    # Bring the schema up to date before serving, so a fresh volume just works.
+    command: >
+      sh -c "npx prisma db push --schema prisma/schema.postgres.prisma --accept-data-loss --skip-generate &&
+             node dist/index.js"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - '${FRONTEND_PORT:-8080}:80'
+
+  bot:
+    build:
+      context: .
+      dockerfile: apps/bot/Dockerfile
+    restart: unless-stopped
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN}
+      WEBAPP_URL: ${WEBAPP_URL}
+      BOT_NAME: ${BOT_NAME:-Blackjack Assistant}
+
+volumes:
+  postgres-data:

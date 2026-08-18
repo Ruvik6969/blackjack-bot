@@ -1,0 +1,18 @@
+# Normalise text files in the repository.
+* text=auto eol=lf
+
+# Shell scripts and the Caddyfile are executed on Linux. A CRLF line ending turns the
+# shebang into an unknown interpreter, so these must never be converted.
+*.sh text eol=lf
+Caddyfile text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf
+
+# Windows-only helpers keep CRLF.
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+
+# Never touch binaries.
+*.png binary
+*.jpg binary
+*.db binary

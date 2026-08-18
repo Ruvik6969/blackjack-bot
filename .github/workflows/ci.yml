@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Typecheck, test, build
+    runs-on: ubuntu-latest
+    env:
+      # Prisma validates the datasource while generating the client. Nothing connects
+      # to this URL — the tests do not touch a database.
+      DATABASE_URL: file:./prisma/ci.db
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npm run db:generate
+
+      - name: Typecheck every package
+        run: npm run typecheck
+
+      - name: Engine tests
+        run: npm test
+
+      - name: Backend tests
+        run: npm run test --workspace @bja/backend
+
+      - name: Build
+        run: npm run build
+
+  docker:
+    name: Build production images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Building all three proves the Dockerfiles work before anyone deploys them.
+      - name: Backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Bot image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/bot/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/frontend/Dockerfile
+          push: false
+          build-args: VITE_API_URL=https://api.example.com
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

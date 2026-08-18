@@ -1,0 +1,51 @@
+// PostgreSQL schema, used for production.
+//   npm run db:generate --workspace @bja/backend -- --schema prisma/schema.postgres.prisma
+//   npm run db:push     --workspace @bja/backend -- --schema prisma/schema.postgres.prisma
+// The models are identical to the SQLite schema; only the datasource differs.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id
+  username     String?
+  firstName    String?
+  languageCode String?
+  createdAt    DateTime  @default(now())
+  lastSeenAt   DateTime  @updatedAt
+  settings     Settings?
+  hands        Hand[]
+}
+
+model Settings {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  data      String
+  updatedAt DateTime @updatedAt
+}
+
+model Hand {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  playedAt    DateTime @default(now())
+  playerCards String
+  dealerCards String
+  action      String
+  recommended String?
+  result      String
+  bet         Float
+  payout      Float
+  ev          Float
+  trueCount   Float?
+  rules       String
+  detail      String?
+
+  @@index([userId, playedAt])
+}

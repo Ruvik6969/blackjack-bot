@@ -1,0 +1,43 @@
+{
+  "name": "blackjack-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Telegram Mini App + Bot: analytical Blackjack assistant with an exact math engine",
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n frontend,backend,bot -c cyan,green,magenta \"npm:dev:frontend\" \"npm:dev:backend\" \"npm:dev:bot\"",
+    "dev:app": "concurrently -n frontend,backend -c cyan,green \"npm:dev:frontend\" \"npm:dev:backend\"",
+    "dev:frontend": "npm run dev --workspace @bja/frontend",
+    "dev:backend": "npm run dev --workspace @bja/backend",
+    "dev:bot": "npm run dev --workspace @bja/bot",
+    "build": "npm run build --workspace @bja/frontend && npm run build --workspace @bja/backend && npm run build --workspace @bja/bot",
+    "start:backend": "npm run start --workspace @bja/backend",
+    "start:bot": "npm run start --workspace @bja/bot",
+    "test": "npm run test --workspace @bja/engine",
+    "typecheck": "npm run typecheck --workspace @bja/engine && npm run typecheck --workspace @bja/frontend && npm run typecheck --workspace @bja/backend && npm run typecheck --workspace @bja/bot",
+    "db:generate": "npm run db:generate --workspace @bja/backend",
+    "db:push": "npm run db:push --workspace @bja/backend",
+    "verify": "npm run typecheck && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  },
+  "//overrides": "Pins one Vite across the workspace. Without it npm keeps a second copy for vitest, and TypeScript then sees two incompatible Vite plugin types.",
+  "overrides": {
+    "vite": "^6.4.3"
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "prisma": true,
+    "@prisma/client": true,
+    "@prisma/engines": true
+  }
+}

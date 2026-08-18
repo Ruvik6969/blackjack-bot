@@ -1,0 +1,52 @@
+# Caddy terminates TLS for both domains and renews certificates on its own.
+# Domains and the ACME contact address come from the environment (docker-compose.prod.yml).
+
+{
+	email {$ACME_EMAIL}
+	# Uncomment while testing to avoid Let's Encrypt rate limits, then comment it back
+	# and run `docker compose -f docker-compose.prod.yml restart caddy` for a real cert.
+	# acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+}
+
+# --- Mini App ---
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	# Telegram renders Mini Apps inside a WebView and, on desktop, inside an iframe.
+	# That is why there is deliberately no X-Frame-Options or frame-ancestors rule here:
+	# adding one would show the user a blank app.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	reverse_proxy frontend:80
+
+	log {
+		output stdout
+		format console
+	}
+}
+
+# --- API ---
+{$API_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	reverse_proxy backend:3001 {
+		# The API decides freshness itself; nothing here should be cached.
+		header_up X-Forwarded-Proto {scheme}
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

@@ -1,0 +1,57 @@
+// Local development schema: SQLite, zero setup.
+// For PostgreSQL use prisma/schema.postgres.prisma instead — see README "Database setup".
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id
+  username     String?
+  firstName    String?
+  languageCode String?
+  createdAt    DateTime  @default(now())
+  lastSeenAt   DateTime  @updatedAt
+  settings     Settings?
+  hands        Hand[]
+}
+
+model Settings {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Whole client settings object, stored as JSON text so the app can evolve
+  /// its settings shape without a migration every time.
+  data      String
+  updatedAt DateTime @updatedAt
+}
+
+model Hand {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  playedAt    DateTime @default(now())
+  /// Comma separated ranks, e.g. "T,6"
+  playerCards String
+  dealerCards String
+  /// Action the player actually took.
+  action      String
+  /// Action the engine recommended at the time.
+  recommended String?
+  /// win | lose | push | blackjack | surrender
+  result      String
+  bet         Float
+  payout      Float
+  ev          Float
+  trueCount   Float?
+  /// JSON snapshot of the table rules this hand was played under.
+  rules       String
+  /// JSON snapshot of the analysis, so a hand can be reviewed later in full.
+  detail      String?
+
+  @@index([userId, playedAt])
+}
