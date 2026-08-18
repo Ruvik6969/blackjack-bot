@@ -3,35 +3,59 @@
 @tailwind utilities;
 
 /*
- * Colour tokens.
+ * Design tokens.
  *
- * The chart colours are not hand-picked: the categorical/diverging slots come from
- * a palette validated against the dark chart surface (#10161e) for colour-vision
- * deficiency separation and 3:1 contrast. Only three hues clear the all-pairs gate,
- * which is why every chart here either uses at most three hues or carries a direct
- * label on each mark.
+ * Three groups, and they are kept apart on purpose:
+ *
+ *   1. Surfaces / text / motion — the look of the app. Themeable at runtime through
+ *      the `data-theme`, `data-accent`, `data-density` and `--font-scale` hooks that
+ *      the settings screen writes onto <html>.
+ *   2. Chart slots (--series-*, --seq-*) — NOT hand-picked. These come from a palette
+ *      validated against the dark chart surface for colour-vision-deficiency
+ *      separation and 3:1 contrast. Only three hues clear the all-pairs gate, which is
+ *      why every chart here uses at most three hues or carries a direct label per mark.
+ *   3. Status colours — reserved for meaning (good/warning/critical) and never reused
+ *      as a series colour, so "red" always means the same thing.
  */
 :root {
   color-scheme: dark;
 
-  --surface-0: #070a0f; /* page plane */
-  --surface-1: #10161e; /* chart + card surface */
-  --surface-2: #161d27;
-  --surface-3: #1e2732;
+  /* Typography scale — the settings screen overrides this one number. */
+  --font-scale: 1;
 
-  --text-primary: #ffffff;
-  --text-secondary: #c3c2b7;
-  --text-muted: #898781;
+  /* Vertical rhythm — swapped wholesale by [data-density]. */
+  --gap: 0.75rem;
+  --card-pad: 1rem;
+  --row-pad: 0.625rem;
 
-  --grid: rgba(255, 255, 255, 0.07);
+  /* Surfaces: a deep, very slightly cool stack. Each step is a real elevation. */
+  --surface-0: #05070b; /* page plane */
+  --surface-1: #0d1219; /* card + chart surface */
+  --surface-2: #141c26;
+  --surface-3: #1e2833;
+  --surface-4: #28323f;
+
+  --text-primary: #f4f6f8;
+  --text-secondary: #a9b4c0;
+  --text-muted: #6f7c8a;
+
+  --grid: rgba(255, 255, 255, 0.06);
   --axis: rgba(255, 255, 255, 0.14);
-  --hairline: rgba(255, 255, 255, 0.1);
+  --hairline: rgba(255, 255, 255, 0.08);
+  --hairline-strong: rgba(255, 255, 255, 0.14);
 
-  /* Categorical / diverging chart slots (dark steps) */
+  /* Accent — the one hue the interface leans on. Swapped by [data-accent]. */
+  --accent: #3987e5;
+  --accent-soft: #5aa4f5;
+  --accent-deep: #1f5fae;
+  --accent-contrast: #ffffff;
+  --accent-glow: rgba(57, 135, 229, 0.32);
+
+  /* Categorical / diverging chart slots (validated dark steps) */
   --series-1: #3987e5; /* blue   — primary series, positive pole */
   --series-2: #d95926; /* orange */
   --series-3: #199e70; /* aqua   */
-  --series-neutral: #898781; /* diverging midpoint */
+  --series-neutral: #7c8794; /* diverging midpoint */
   --series-negative: #e66767; /* red — negative pole */
   --series-4: #d55181; /* magenta, only ever beside a direct label */
 
@@ -43,19 +67,117 @@
   --seq-700: #0d366b;
 
   /* Status — reserved, never reused as a series colour */
-  --status-good: #0ca30c;
-  --status-warning: #fab219;
+  --status-good: #22b357;
+  --status-warning: #f0b429;
   --status-serious: #ec835a;
-  --status-critical: #d03b3b;
+  --status-critical: #e04f4f;
 
-  /* Telegram supplies these; the fallbacks keep the app usable outside Telegram. */
-  --tg-accent: #3987e5;
-  --tg-accent-text: #ffffff;
-  --tg-hint: #898781;
+  /* Action colours, so every surface agrees on what HIT looks like */
+  --act-go: #22b357;
+  --act-stop: #e04f4f;
+  --act-push: #f0b429;
+  --act-split: #a06cf0;
+  --act-fold: #7c8794;
+
+  /* Elevation. Depth comes from shadow, never from a lighter border. */
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.42);
+  --elev-2: 0 6px 20px -6px rgba(0, 0, 0, 0.6);
+  --elev-3: 0 22px 56px -14px rgba(0, 0, 0, 0.78);
+
+  /* Motion. One spring, one ease, used everywhere — mixed curves read as sloppy. */
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-fast: 130ms;
+  --dur: 220ms;
+  --dur-slow: 380ms;
+
+  /* Telegram supplies these; the fallbacks keep the app usable in a plain browser. */
+  --tg-accent: var(--accent);
+  --tg-accent-text: var(--accent-contrast);
+  --tg-hint: var(--text-muted);
   --tg-safe-top: 0px;
   --tg-safe-bottom: 0px;
   --tg-font: system-ui;
 }
+
+/* ---- Accent themes ------------------------------------------------------- */
+
+[data-accent='gold'] {
+  --accent: #d9a520;
+  --accent-soft: #f0c34d;
+  --accent-deep: #9c7410;
+  --accent-contrast: #14100a;
+  --accent-glow: rgba(217, 165, 32, 0.32);
+}
+
+[data-accent='emerald'] {
+  --accent: #17a06a;
+  --accent-soft: #3fc78d;
+  --accent-deep: #0d6e48;
+  --accent-contrast: #ffffff;
+  --accent-glow: rgba(23, 160, 106, 0.32);
+}
+
+[data-accent='crimson'] {
+  --accent: #d8434f;
+  --accent-soft: #f26f79;
+  --accent-deep: #9c2a34;
+  --accent-contrast: #ffffff;
+  --accent-glow: rgba(216, 67, 79, 0.32);
+}
+
+[data-accent='violet'] {
+  --accent: #8b5cf6;
+  --accent-soft: #a985f9;
+  --accent-deep: #5f34c0;
+  --accent-contrast: #ffffff;
+  --accent-glow: rgba(139, 92, 246, 0.32);
+}
+
+/* ---- Surface themes ------------------------------------------------------ */
+
+/* Casino felt: the same stack pulled towards green. */
+[data-theme='felt'] {
+  --surface-0: #050b08;
+  --surface-1: #0b1611;
+  --surface-2: #112019;
+  --surface-3: #1a2f24;
+  --surface-4: #244032;
+}
+
+/* Midnight: cooler and a touch lighter, easier in a bright room. */
+[data-theme='midnight'] {
+  --surface-0: #080b14;
+  --surface-1: #111726;
+  --surface-2: #192134;
+  --surface-3: #232e46;
+  --surface-4: #2f3c59;
+}
+
+/* Pure black, for OLED screens. */
+[data-theme='black'] {
+  --surface-0: #000000;
+  --surface-1: #0a0a0c;
+  --surface-2: #121215;
+  --surface-3: #1c1c20;
+  --surface-4: #26262c;
+}
+
+/* ---- Density ------------------------------------------------------------- */
+
+[data-density='compact'] {
+  --gap: 0.5rem;
+  --card-pad: 0.75rem;
+  --row-pad: 0.4375rem;
+}
+
+[data-density='spacious'] {
+  --gap: 1rem;
+  --card-pad: 1.25rem;
+  --row-pad: 0.8125rem;
+}
+
+/* ---- Base ---------------------------------------------------------------- */
 
 * {
   -webkit-tap-highlight-color: transparent;
@@ -67,6 +189,10 @@ body,
   height: 100%;
 }
 
+html {
+  font-size: calc(16px * var(--font-scale));
+}
+
 body {
   margin: 0;
   background: var(--surface-0);
@@ -75,6 +201,29 @@ body {
   overscroll-behavior-y: none;
   /* Mini Apps must never scroll sideways: a horizontal overflow reads as a broken app. */
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/*
+ * A very soft accent wash behind the page. It is a radial gradient rather than a flat
+ * tint so the top of the screen lifts slightly without any element looking coloured.
+ */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(120% 60% at 50% -10%, var(--accent-glow), transparent 62%),
+    radial-gradient(90% 50% at 100% 100%, rgba(255, 255, 255, 0.035), transparent 70%);
+  opacity: 0.55;
+}
+
+#root {
+  position: relative;
+  z-index: 1;
 }
 
 /* Any wide content (tables, charts) scrolls inside its own box, never the page. */
@@ -88,16 +237,36 @@ body {
 }
 
 @layer components {
+  /*
+   * Cards are a gradient rather than a flat fill, with a 1px inner highlight along the
+   * top edge. That highlight is what makes a surface read as raised instead of drawn.
+   */
   .card {
-    @apply rounded-card border p-4;
-    background: var(--surface-1);
+    @apply rounded-card border;
+    padding: var(--card-pad);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 42%),
+      var(--surface-1);
     border-color: var(--hairline);
+    box-shadow: var(--elev-2), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   }
 
   .card-tight {
-    @apply rounded-card border p-3;
-    background: var(--surface-1);
+    @apply rounded-card border;
+    padding: calc(var(--card-pad) * 0.75);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0) 42%),
+      var(--surface-1);
     border-color: var(--hairline);
+    box-shadow: var(--elev-1), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  }
+
+  /* An inset well — the visual opposite of a card, for things sitting *inside* one. */
+  .well {
+    @apply rounded-2xl border;
+    background: var(--surface-2);
+    border-color: var(--hairline);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
   }
 
   .section-title {
@@ -118,10 +287,40 @@ body {
 
   .tabular {
     font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+  }
+
+  /* Numbers that carry the headline — wide tracking reads as deliberate, not default. */
+  .figure {
+    @apply font-bold tabular;
+    letter-spacing: -0.02em;
   }
 }
 
-/* Respect the user's reduced-motion preference and the in-app animation switch. */
+@layer utilities {
+  .press {
+    transition: transform var(--dur-fast) var(--ease), filter var(--dur-fast) var(--ease);
+  }
+  .press:active {
+    transform: scale(0.97);
+    filter: brightness(1.08);
+  }
+
+  .glow-accent {
+    box-shadow: 0 6px 22px -6px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+
+  /* Fades the bottom edge of a scroll area instead of cutting it dead. */
+  .fade-bottom {
+    -webkit-mask-image: linear-gradient(180deg, #000 82%, transparent);
+    mask-image: linear-gradient(180deg, #000 82%, transparent);
+  }
+}
+
+/*
+ * Respect the user's reduced-motion preference and the in-app animation switch.
+ * Both are honoured: the OS setting is not something an app toggle should override.
+ */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -129,6 +328,7 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

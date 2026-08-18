@@ -256,3 +256,35 @@ describe('incomplete input', () => {
     expect(analysis.deck.naturalProbability).toBeGreaterThan(0);
   });
 });
+
+describe('a player natural', () => {
+  it('pushes when the dealer natural is already face up', () => {
+    // Both hands are complete and both are naturals: the bet comes back, it is not won.
+    const analysis = analyse(['A', 'K'], ['A', 'T']);
+    expect(analysis.summary).not.toBeNull();
+    expect(analysis.summary!.push).toBe(1);
+    expect(analysis.summary!.win).toBe(0);
+    expect(analysis.summary!.ev).toBe(0);
+  });
+
+  it('is paid in full when the dealer shows two cards that are not a natural', () => {
+    const analysis = analyse(['A', 'K'], ['9', '7']);
+    expect(analysis.summary!.push).toBe(0);
+    expect(analysis.summary!.ev).toBeCloseTo(RULES.blackjackPayout, 10);
+  });
+
+  it('is quoted after the peek when only the dealer upcard is known', () => {
+    // Under peek rules a dealer natural ends the hand before any decision, so every
+    // number in the analysis — this one included — is conditional on it not happening.
+    const analysis = analyse(['A', 'K'], ['A']);
+    expect(analysis.summary!.push).toBe(0);
+    expect(analysis.summary!.ev).toBeCloseTo(RULES.blackjackPayout, 10);
+  });
+
+  it('carries the push risk into the number when the dealer has no hole card', () => {
+    const enhc: Rules = { ...RULES, peek: false };
+    const analysis = analyse(['A', 'K'], ['A'], enhc);
+    expect(analysis.summary!.push).toBeGreaterThan(0);
+    expect(analysis.summary!.ev).toBeLessThan(enhc.blackjackPayout);
+  });
+});

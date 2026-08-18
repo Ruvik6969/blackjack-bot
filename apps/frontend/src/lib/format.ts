@@ -1,4 +1,24 @@
-import type { Action } from '@bja/engine';
+import type { Action, HandShape, HandValue } from '@bja/engine';
+import { handShape } from '@bja/engine';
+import type { Language, TranslationKey, Translate } from '@/lib/i18n';
+
+export type PluralNoun = 'hands' | 'rounds' | 'cards' | 'decks';
+
+/**
+ * "1 раздача", "3 раздачи", "12 раздач".
+ *
+ * Russian has three plural forms and English has two, so the category is chosen by
+ * `Intl.PluralRules` rather than by an `n === 1` check — the latter is what produces
+ * the "4 раздач" that immediately reads as a machine translation.
+ */
+export function pluralise(t: Translate, language: Language, noun: PluralNoun, count: number): string {
+  const locale = language === 'ru' ? 'ru-RU' : 'en-GB';
+  const category = new Intl.PluralRules(locale).select(count);
+  // English only ever yields 'one' or 'other'; both languages fall back to the
+  // 'many' form, which is the plain plural in English and the genitive in Russian.
+  const suffix = category === 'one' ? 'one' : category === 'few' ? 'few' : 'many';
+  return `${count} ${t(`plural.${noun}.${suffix}` as TranslationKey)}`;
+}
 
 export type NumberFormat = 'percent' | 'decimal';
 
@@ -71,7 +91,7 @@ export function formatDateTime(iso: string, language: string): string {
   });
 }
 
-const ACTION_KEYS: Record<Action, string> = {
+const ACTION_KEYS: Record<Action, TranslationKey> = {
   hit: 'action.hit',
   stand: 'action.stand',
   double: 'action.double',
@@ -79,8 +99,50 @@ const ACTION_KEYS: Record<Action, string> = {
   surrender: 'action.surrender',
 };
 
-export function actionKey(action: Action): string {
+const ACTION_CODE_KEYS: Record<Action, TranslationKey> = {
+  hit: 'action.hit.code',
+  stand: 'action.stand.code',
+  double: 'action.double.code',
+  split: 'action.split.code',
+  surrender: 'action.surrender.code',
+};
+
+const ACTION_EXPLAIN_KEYS: Record<Action, TranslationKey> = {
+  hit: 'action.hit.explain',
+  stand: 'action.stand.explain',
+  double: 'action.double.explain',
+  split: 'action.split.explain',
+  surrender: 'action.surrender.explain',
+};
+
+/** The readable name of an action, in the user's language. */
+export function actionKey(action: Action): TranslationKey {
   return ACTION_KEYS[action];
+}
+
+/** The Latin table-talk code (HIT, STAND…), shown beside the name when enabled. */
+export function actionCodeKey(action: Action): TranslationKey {
+  return ACTION_CODE_KEYS[action];
+}
+
+/** One line explaining what the action actually does, for anyone new to the game. */
+export function actionExplainKey(action: Action): TranslationKey {
+  return ACTION_EXPLAIN_KEYS[action];
+}
+
+const HAND_SHAPE_KEYS: Record<HandShape, TranslationKey> = {
+  blackjack: 'hand.blackjack',
+  bust: 'hand.bust',
+  soft: 'hand.soft',
+  hard: 'hand.hard',
+};
+
+/**
+ * "Твёрдые 16" / "Hard 16". The engine only supplies the shape code, so the wording
+ * — and the word order, which differs by language — lives here with the rest of the text.
+ */
+export function describeHandLocalised(value: HandValue, t: Translate): string {
+  return t(HAND_SHAPE_KEYS[handShape(value)], { total: value.total });
 }
 
 /** Colour role for an action, kept in one place so every surface agrees. */

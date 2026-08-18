@@ -1,12 +1,34 @@
 import { RULE_PRESETS, describeRules } from '@bja/engine';
-import { Button, Card, Chip, Divider, Row, Segmented, Stepper, Toggle } from '@/components/ui';
+import { Button, Card, Chip, Divider, Row, Segmented, Slider, Stepper, Toggle } from '@/components/ui';
 import { useT } from '@/hooks/useApp';
 import { handsToCsv, useSession } from '@/store/session';
-import { useSettings } from '@/store/settings';
-import { confirmDialog, setHapticsEnabled } from '@/telegram/sdk';
+import { useSettings, type AccentId, type PanelSettings } from '@/store/settings';
+import { confirmDialog, hapticSelection, setHapticsEnabled } from '@/telegram/sdk';
 import { apiConfigured } from '@/api/client';
+import { pluralise } from '@/lib/format';
+import type { TranslationKey } from '@/lib/i18n';
 
 const APP_VERSION = '1.0.0';
+
+/**
+ * Accent swatches. The hex here is only for the picker dot — the app itself reads the
+ * accent from the CSS custom properties that `[data-accent]` swaps, so there is no
+ * second copy of the palette to keep in sync.
+ */
+const ACCENTS: { id: AccentId; swatch: string; key: TranslationKey }[] = [
+  { id: 'blue', swatch: '#3987e5', key: 'settings.accent.blue' },
+  { id: 'gold', swatch: '#d9a520', key: 'settings.accent.gold' },
+  { id: 'emerald', swatch: '#17a06a', key: 'settings.accent.emerald' },
+  { id: 'crimson', swatch: '#d8434f', key: 'settings.accent.crimson' },
+  { id: 'violet', swatch: '#8b5cf6', key: 'settings.accent.violet' },
+];
+
+const PANELS: { id: keyof PanelSettings; key: TranslationKey }[] = [
+  { id: 'probabilities', key: 'panel.probabilities' },
+  { id: 'actions', key: 'panel.actions' },
+  { id: 'nextCard', key: 'panel.nextCard' },
+  { id: 'deck', key: 'panel.deck' },
+];
 
 function download(filename: string, content: string, type: string): void {
   const blob = new Blob([content], { type });
@@ -30,6 +52,11 @@ export function SettingsScreen() {
 
   return (
     <div className="space-y-3 pb-6">
+      {/*
+        Preset names and descriptions are looked up by id rather than read off the
+        engine's `preset.name`: the engine holds no user-facing prose, so the only
+        place a Russian table name can live is the dictionary.
+      */}
       <Card title={t('rules.preset')} subtitle={describeRules(rules)}>
         <div className="flex flex-wrap gap-1.5">
           {RULE_PRESETS.map((preset) => (
@@ -38,12 +65,12 @@ export function SettingsScreen() {
               active={settings.presetId === preset.id}
               onClick={() => settings.applyPreset(preset.id)}
             >
-              {preset.name}
+              {t(`preset.${preset.id}` as TranslationKey)}
             </Chip>
           ))}
         </div>
         {settings.presetId && (
-          <p className="hint mt-2">{RULE_PRESETS.find((preset) => preset.id === settings.presetId)?.description}</p>
+          <p className="hint mt-2">{t(`preset.${settings.presetId}.desc` as TranslationKey)}</p>
         )}
       </Card>
 
@@ -111,7 +138,7 @@ export function SettingsScreen() {
             />
           </div>
         </Row>
-        <Row label={t('rules.maxSplits')} hint={`${rules.maxSplits + 1} ${t('common.hands')}`}>
+        <Row label={t('rules.maxSplits')} hint={pluralise(t, settings.language, 'hands', rules.maxSplits + 1)}>
           <Stepper value={rules.maxSplits} min={0} max={3} onChange={(value) => settings.setRules({ maxSplits: value })} />
         </Row>
         <Row label={t('rules.resplitAces')}>
@@ -149,6 +176,109 @@ export function SettingsScreen() {
             format={(value) => `${Math.round(value * 100)}%`}
             onChange={(value) => settings.set('penetration', value)}
           />
+        </Row>
+      </Card>
+
+      <Card title={t('settings.appearance')}>
+        <Row label={t('settings.theme')}>
+          <div className="w-[210px]">
+            <Segmented
+              size="sm"
+              value={settings.theme}
+              onChange={(value) => settings.set('theme', value)}
+              options={[
+                { value: 'dark', label: t('settings.theme.dark') },
+                { value: 'felt', label: t('settings.theme.felt') },
+                { value: 'midnight', label: t('settings.theme.midnight') },
+                { value: 'black', label: t('settings.theme.black') },
+              ]}
+            />
+          </div>
+        </Row>
+
+        <Divider />
+
+        {/* Colour alone never carries meaning here: each swatch is labelled underneath. */}
+        <div style={{ paddingTop: 'var(--row-pad)', paddingBottom: 'var(--row-pad)' }}>
+          <div className="mb-2.5 text-[15px]">{t('settings.accent')}</div>
+          <div className="flex gap-2">
+            {ACCENTS.map((accent) => {
+              const active = settings.accent === accent.id;
+              return (
+                <button
+                  key={accent.id}
+                  onClick={() => {
+                    hapticSelection();
+                    settings.set('accent', accent.id);
+                  }}
+                  aria-pressed={active}
+                  className="press flex flex-1 flex-col items-center gap-1.5 rounded-2xl border py-2.5"
+                  style={{
+                    background: active ? 'var(--surface-3)' : 'var(--surface-2)',
+                    borderColor: active ? accent.swatch : 'var(--hairline)',
+                  }}
+                >
+                  <span
+                    className="h-6 w-6 rounded-full"
+                    style={{
+                      background: `linear-gradient(180deg, ${accent.swatch}, color-mix(in srgb, ${accent.swatch} 68%, #000))`,
+                      boxShadow: active ? `0 0 0 3px ${accent.swatch}44` : 'inset 0 1px 0 rgba(255,255,255,0.3)',
+                    }}
+                  />
+                  <span className="text-[10px] font-semibold text-ink-muted">{t(accent.key)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <Divider />
+
+        <Row label={t('settings.density')}>
+          <div className="w-[210px]">
+            <Segmented
+              size="sm"
+              value={settings.density}
+              onChange={(value) => settings.set('density', value)}
+              options={[
+                { value: 'compact', label: t('settings.density.compact') },
+                { value: 'normal', label: t('settings.density.normal') },
+                { value: 'spacious', label: t('settings.density.spacious') },
+              ]}
+            />
+          </div>
+        </Row>
+
+        <div style={{ paddingTop: 'var(--row-pad)', paddingBottom: 'var(--row-pad)' }}>
+          <div className="mb-2 text-[15px]">{t('settings.fontScale')}</div>
+          <Slider
+            value={settings.fontScale}
+            onChange={(value) => settings.set('fontScale', value)}
+            min={0.9}
+            max={1.25}
+            step={0.05}
+            format={(value) => `${Math.round(value * 100)}%`}
+          />
+        </div>
+
+        <Divider />
+
+        <Row label={t('settings.animations')}>
+          <Toggle checked={settings.animations} onChange={(value) => settings.set('animations', value)} />
+        </Row>
+        <Row label={t('settings.showActionCodes')} hint={t('settings.showActionCodesHint')}>
+          <Toggle checked={settings.showActionCodes} onChange={(value) => settings.set('showActionCodes', value)} />
+        </Row>
+      </Card>
+
+      <Card title={t('settings.panels')} subtitle={t('settings.panelsHint')}>
+        {PANELS.map((panel) => (
+          <Row key={panel.id} label={t(panel.key)}>
+            <Toggle checked={settings.panels[panel.id]} onChange={(value) => settings.setPanel(panel.id, value)} />
+          </Row>
+        ))}
+        <Row label={t('settings.showCounting')}>
+          <Toggle checked={settings.showCounting} onChange={(value) => settings.set('showCounting', value)} />
         </Row>
       </Card>
 
@@ -200,12 +330,6 @@ export function SettingsScreen() {
               setHapticsEnabled(value);
             }}
           />
-        </Row>
-        <Row label={t('settings.animations')}>
-          <Toggle checked={settings.animations} onChange={(value) => settings.set('animations', value)} />
-        </Row>
-        <Row label={t('settings.showCounting')}>
-          <Toggle checked={settings.showCounting} onChange={(value) => settings.set('showCounting', value)} />
         </Row>
       </Card>
 

@@ -7,6 +7,26 @@ import { telegramUser } from '@/telegram/sdk';
 
 export type BettingStrategyId = 'flat' | 'percentage' | 'kelly';
 
+/** Surface palette. Written onto <html data-theme> and read by index.css. */
+export type ThemeId = 'dark' | 'felt' | 'midnight' | 'black';
+
+/** Accent hue. Written onto <html data-accent>. */
+export type AccentId = 'blue' | 'gold' | 'emerald' | 'crimson' | 'violet';
+
+/** Vertical rhythm. Written onto <html data-density>. */
+export type DensityId = 'compact' | 'normal' | 'spacious';
+
+/**
+ * Which blocks appear on the table screen. Everything defaults to on; a user who
+ * only wants the recommendation can switch the rest off and get a one-screen app.
+ */
+export interface PanelSettings {
+  probabilities: boolean;
+  actions: boolean;
+  nextCard: boolean;
+  deck: boolean;
+}
+
 export interface BankrollSettings {
   starting: number;
   current: number;
@@ -33,6 +53,15 @@ export interface SettingsState {
   animations: boolean;
   numberFormat: NumberFormat;
 
+  theme: ThemeId;
+  accent: AccentId;
+  density: DensityId;
+  /** Multiplier on the root font size, 0.9..1.25. */
+  fontScale: number;
+  /** Show HIT / STAND beside the translated action names. */
+  showActionCodes: boolean;
+  panels: PanelSettings;
+
   showCounting: boolean;
   countSystem: string;
   customTags: Record<Rank, number>;
@@ -45,6 +74,7 @@ export interface SettingsState {
   setRules: (patch: Partial<Rules>) => void;
   applyPreset: (presetId: string) => void;
   setBankroll: (patch: Partial<BankrollSettings>) => void;
+  setPanel: (key: keyof PanelSettings, value: boolean) => void;
   setCustomTag: (rank: Rank, value: number) => void;
   set: <K extends keyof SettingsState>(key: K, value: SettingsState[K]) => void;
   resetAll: () => void;
@@ -71,6 +101,12 @@ const defaults = {
   haptics: true,
   animations: true,
   numberFormat: 'percent' as NumberFormat,
+  theme: 'dark' as ThemeId,
+  accent: 'blue' as AccentId,
+  density: 'normal' as DensityId,
+  fontScale: 1,
+  showActionCodes: true,
+  panels: { probabilities: true, actions: true, nextCard: true, deck: true } as PanelSettings,
   showCounting: true,
   countSystem: 'hi-lo',
   customTags: HI_LO_TAGS,
@@ -109,6 +145,8 @@ export const useSettings = create<SettingsState>()(
 
       setBankroll: (patch) => set((state) => ({ bankroll: { ...state.bankroll, ...patch } })),
 
+      setPanel: (key, value) => set((state) => ({ panels: { ...state.panels, [key]: value } })),
+
       setCustomTag: (rank, value) =>
         set((state) => ({ customTags: { ...state.customTags, [rank]: value } })),
 
@@ -120,8 +158,23 @@ export const useSettings = create<SettingsState>()(
       name: 'bja.settings.v1',
       version: 1,
       partialize: (state) => {
-        const { setRules, applyPreset, setBankroll, setCustomTag, set, resetAll, ...rest } = state;
+        const { setRules, applyPreset, setBankroll, setPanel, setCustomTag, set, resetAll, ...rest } = state;
         return rest;
+      },
+      /*
+       * Persisted state from an older build has none of the appearance keys, and a
+       * missing `panels` object would crash the table screen on first render. Merging
+       * the stored values *over* the defaults fills every gap without a migration.
+       */
+      merge: (persisted, current) => {
+        const stored = (persisted ?? {}) as Partial<SettingsState>;
+        return {
+          ...current,
+          ...stored,
+          rules: { ...current.rules, ...(stored.rules ?? {}) },
+          panels: { ...current.panels, ...(stored.panels ?? {}) },
+          bankroll: { ...current.bankroll, ...(stored.bankroll ?? {}) },
+        };
       },
     },
   ),
@@ -129,6 +182,6 @@ export const useSettings = create<SettingsState>()(
 
 /** Everything the backend stores for this user, in one object. */
 export function serialisableSettings(state: SettingsState): Record<string, unknown> {
-  const { setRules, applyPreset, setBankroll, setCustomTag, set, resetAll, ...rest } = state;
+  const { setRules, applyPreset, setBankroll, setPanel, setCustomTag, set, resetAll, ...rest } = state;
   return rest as unknown as Record<string, unknown>;
 }

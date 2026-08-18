@@ -404,7 +404,13 @@ export function analyzeHand(input: AnalyzeInput): HandAnalysis {
   if (playerCards.length < 2 || dealerCards.length === 0 || player.bust || player.blackjack) {
     let summary: Outcome | null = null;
     if (player.blackjack && dealerCards.length > 0) {
-      const pushChance = rules.peek ? 0 : dealerAnalysis.blackjackProbability;
+      // A dealer natural that is already face up on the table is a certainty, not a
+      // probability, and two naturals push. Under peek rules with only an upcard
+      // showing the natural has been ruled out by the peek, which is the same
+      // convention every other number in this analysis is quoted under.
+      const dealerHandKnown = dealerCards.length >= 2;
+      const pushChance =
+        dealerHandKnown || !rules.peek ? dealerAnalysis.blackjackProbability : 0;
       summary = {
         win: 1 - pushChance,
         push: pushChance,

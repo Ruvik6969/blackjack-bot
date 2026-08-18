@@ -61,3 +61,15 @@ export function describeHand(value: HandValue): string {
   if (value.bust) return `Bust ${value.total}`;
   return `${value.soft ? 'Soft' : 'Hard'} ${value.total}`;
 }
+
+/**
+ * Language-free reading of the same thing. The engine carries no user-facing prose,
+ * so the interface pairs this code with the total and writes it out in its own words.
+ */
+export type HandShape = 'blackjack' | 'bust' | 'soft' | 'hard';
+
+export function handShape(value: HandValue): HandShape {
+  if (value.blackjack) return 'blackjack';
+  if (value.bust) return 'bust';
+  return value.soft ? 'soft' : 'hard';
+}

@@ -1,7 +1,14 @@
 import { RANKS, rankLabel, type Action, type HandAnalysis, type CountingReading, type Rank } from '@bja/engine';
 import { BarChart } from '@/components/charts';
 import { Card, Meter, StatTile } from '@/components/ui';
-import { formatCount, formatEv, formatProbability, type NumberFormat } from '@/lib/format';
+import {
+  actionCodeKey,
+  actionExplainKey,
+  formatCount,
+  formatEv,
+  formatProbability,
+  type NumberFormat,
+} from '@/lib/format';
 import type { Translate, TranslationKey } from '@/lib/i18n';
 
 /**
@@ -29,10 +36,13 @@ export function RecommendationCard({
   analysis,
   t,
   numberFormat,
+  showCodes = true,
 }: {
   analysis: HandAnalysis;
   t: Translate;
   numberFormat: NumberFormat;
+  /** Show the Latin table-talk code (HIT, STAND) beside the translated name. */
+  showCodes?: boolean;
 }) {
   const recommendation = analysis.recommendation;
 
@@ -59,25 +69,79 @@ export function RecommendationCard({
   const colour = ACTION_COLOUR[recommendation.action];
   const marginal = recommendation.margin < 0.01;
 
+  /*
+   * The headline card is tinted with the action's own colour rather than the app
+   * accent. It is the one thing on the screen the user came for, so it gets the
+   * biggest type, its own hue and a soft glow — everything else stays neutral so
+   * this stays the only element competing for attention.
+   */
   return (
-    <Card className="animate-fade-up">
-      <h2 className="section-title">{t('recommend.title')}</h2>
-      <div className="mt-2 flex items-center gap-3">
-        <span className="h-10 w-1.5 shrink-0 rounded-full" style={{ background: colour }} />
-        <span className="text-[34px] font-extrabold leading-none tracking-tight" style={{ color: colour }}>
-          {t(ACTION_LABEL[recommendation.action])}
-        </span>
+    <Card className="animate-fade-up relative overflow-hidden">
+      {/*
+        The tint is layered over the normal card gradient rather than replacing it,
+        so the card keeps its raised edge in every theme.
+      */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{ background: `radial-gradient(120% 100% at 0% 0%, ${colour}22, transparent 60%)` }}
+      />
+      <div className="relative">
+        <h2 className="section-title">{t('recommend.title')}</h2>
+
+        <div className="mt-3 flex items-center gap-3">
+          <span
+            className="h-14 w-1.5 shrink-0 rounded-full"
+            style={{ background: colour, boxShadow: `0 0 14px ${colour}66` }}
+          />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+              <span
+                className="text-[32px] font-black leading-none tracking-[-0.03em]"
+                style={{ color: colour }}
+              >
+                {t(ACTION_LABEL[recommendation.action])}
+              </span>
+              {showCodes && (
+                <span
+                  className="rounded-md px-1.5 py-0.5 text-[11px] font-black tracking-[0.08em]"
+                  style={{ background: `${colour}22`, color: colour }}
+                >
+                  {t(actionCodeKey(recommendation.action))}
+                </span>
+              )}
+            </div>
+            <p className="mt-1.5 text-[13px] text-ink-secondary">
+              {t(actionExplainKey(recommendation.action))}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <StatTile
+            label={t('probs.ev')}
+            value={formatEv(recommendation.ev)}
+            tone={recommendation.ev >= 0 ? 'good' : 'bad'}
+          />
+          {analysis.summary && (
+            <>
+              <StatTile label={t('probs.win')} value={formatProbability(analysis.summary.win, numberFormat)} />
+              <StatTile label={t('probs.lose')} value={formatProbability(analysis.summary.lose, numberFormat)} />
+            </>
+          )}
+        </div>
+
+        <p className="mt-3 text-[13px] text-ink-secondary">
+          {recommendation.runnerUp
+            ? t('recommend.margin', {
+                action: t(ACTION_LABEL[recommendation.runnerUp]),
+                value: formatEv(recommendation.margin),
+              })
+            : t('recommend.onlyOption')}
+          {marginal && recommendation.runnerUp ? ` · ${t('recommend.close')}` : ''}
+        </p>
+        <p className="hint mt-2">{t('recommend.basis')}</p>
       </div>
-      <p className="hint mt-3">{t('recommend.basis')}</p>
-      <p className="mt-2 text-[13px] text-ink-secondary">
-        {recommendation.runnerUp
-          ? t('recommend.margin', {
-              action: t(ACTION_LABEL[recommendation.runnerUp]),
-              value: formatEv(recommendation.margin),
-            })
-          : t('recommend.onlyOption')}
-        {marginal && recommendation.runnerUp ? ` · ${t('recommend.close')}` : ''}
-      </p>
     </Card>
   );
 }
@@ -185,7 +249,9 @@ export function ActionTable({
         </table>
       </div>
       {available.some((action) => action.action === 'split') && (
-        <p className="hint mt-2">SPLIT: {t('actions.perHand')}</p>
+        <p className="hint mt-2">
+          {t('action.split')}: {t('actions.perHand')}
+        </p>
       )}
       {unavailable.length > 0 && (
         <ul className="mt-3 space-y-1">

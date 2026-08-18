@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { describeHand, describeRules, evaluateHand, isPair, type Rank } from '@bja/engine';
+import { useEffect, useMemo, useState } from 'react';
+import { ACTIONS, describeRules, evaluateHand, isPair, type Action, type Rank } from '@bja/engine';
 import { CardKeypad, CardSlot, PlayingCard } from '@/components/cards';
 import {
   ActionTable,
@@ -12,7 +12,8 @@ import {
 } from '@/components/panels';
 import { Button, Card, Chip, NumberField, Row, Sheet } from '@/components/ui';
 import { useT, useTableAnalysis } from '@/hooks/useApp';
-import { formatEv } from '@/lib/format';
+import { actionKey, describeHandLocalised, formatEv, pluralise } from '@/lib/format';
+import type { Translate } from '@/lib/i18n';
 import { useSession, type HandResult } from '@/store/session';
 import { useSettings } from '@/store/settings';
 import { useTable, type FocusTarget } from '@/store/table';
@@ -34,6 +35,7 @@ function HandRow({
   onRemove,
   showTotal = true,
   minSlots = 2,
+  t,
 }: {
   label: string;
   cards: Rank[];
@@ -42,36 +44,52 @@ function HandRow({
   onRemove?: () => void;
   showTotal?: boolean;
   minSlots?: number;
+  t: Translate;
 }) {
   const value = evaluateHand(cards);
   const slots = Math.max(0, minSlots - cards.length);
+
+  // The focused hand is where the next tapped card lands, so it gets a lit border and
+  // a soft glow — with several hands on screen that has to be unmistakable.
+  const badgeBackground = value.bust
+    ? 'var(--status-critical)'
+    : value.blackjack
+      ? 'linear-gradient(180deg, var(--accent-soft), var(--accent))'
+      : 'var(--surface-1)';
+  const badgeColour = value.bust || value.blackjack ? 'var(--accent-contrast)' : 'var(--text-primary)';
+
   return (
     <button
       onClick={onFocus}
-      className="w-full rounded-2xl border p-3 text-left transition"
+      className="w-full rounded-2xl border p-3 text-left transition-all duration-200"
       style={{
-        background: focused ? 'var(--surface-3)' : 'var(--surface-2)',
-        borderColor: focused ? 'var(--tg-accent)' : 'var(--hairline)',
+        background: focused
+          ? 'linear-gradient(180deg, var(--surface-3), var(--surface-2))'
+          : 'var(--surface-2)',
+        borderColor: focused ? 'var(--accent)' : 'var(--hairline)',
+        boxShadow: focused ? '0 0 0 1px var(--accent), 0 8px 24px -12px var(--accent-glow)' : 'var(--elev-1)',
       }}
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
         <span className="text-[13px] font-semibold text-ink-secondary">{label}</span>
         <span className="flex items-center gap-2">
           {showTotal && cards.length > 0 && (
             <span
-              className="tabular rounded-lg px-2 py-0.5 text-[12px] font-bold"
+              className="tabular rounded-lg px-2.5 py-1 text-[12px] font-bold"
               style={{
-                background: value.bust ? 'var(--status-critical)' : 'var(--surface-1)',
-                color: value.bust ? '#fff' : 'var(--text-primary)',
+                background: badgeBackground,
+                color: value.bust ? '#fff' : badgeColour,
               }}
             >
-              {describeHand(value)}
+              {describeHandLocalised(value, t)}
             </span>
           )}
           {onRemove && cards.length > 0 && (
             <span
               role="button"
-              className="rounded-lg px-2 py-0.5 text-[16px] leading-none text-ink-muted"
+              aria-label={t('common.undo')}
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-[15px] leading-none text-ink-muted"
+              style={{ background: 'var(--surface-1)' }}
               onClick={(event) => {
                 event.stopPropagation();
                 onRemove();
@@ -102,6 +120,9 @@ export function TableScreen({ onOpenSettings }: { onOpenSettings: () => void }) 
   const showCounting = useSettings((state) => state.showCounting);
   const saveHistory = useSettings((state) => state.saveHistory);
   const otherPlayers = useSettings((state) => state.otherPlayers);
+  const panels = useSettings((state) => state.panels);
+  const showActionCodes = useSettings((state) => state.showActionCodes);
+  const language = useSettings((state) => state.language);
 
   const table = useTable();
   const { analysis, deckInvalid, count, activeHandIndex } = useTableAnalysis();
@@ -109,6 +130,25 @@ export function TableScreen({ onOpenSettings }: { onOpenSettings: () => void }) 
 
   const [resultOpen, setResultOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  /*
+   * What the player actually did, which is not the same thing as what was recommended.
+   * Recording the recommendation as the action taken would make every hand in the
+   * history look like it followed the maths, and the "followed / deviated" split — the
+   * whole reason the history exists — could never show anything else.
+   */
+  const recommended = analysis.recommendation?.action ?? null;
+  const [actionTaken, setActionTaken] = useState<Action | null>(null);
+
+  // Default to the recommendation each time the sheet opens, so the common case is one tap.
+  useEffect(() => {
+    if (resultOpen) setActionTaken(recommended);
+  }, [resultOpen, recommended]);
+
+  const availableActions = useMemo(
+    () => ACTIONS.filter((action) => analysis.actions.some((item) => item.action === action && item.available)),
+    [analysis.actions],
+  );
 
   const dealerFocused = table.focus.kind === 'dealer';
   const canSplit = useMemo(() => {
@@ -132,8 +172,8 @@ export function TableScreen({ onOpenSettings }: { onOpenSettings: () => void }) 
     addHand({
       playerCards: hand.join(','),
       dealerCards: table.dealerCards.join(','),
-      action: analysis.recommendation?.action ?? 'none',
-      recommended: analysis.recommendation?.action ?? null,
+      action: actionTaken ?? recommended ?? 'none',
+      recommended,
       result,
       bet,
       payout,
@@ -179,13 +219,13 @@ export function TableScreen({ onOpenSettings }: { onOpenSettings: () => void }) 
         }
       >
         <div className="flex flex-wrap gap-1.5">
-          <Chip onClick={onOpenSettings}>{rules.decks} {t('common.decks')}</Chip>
+          <Chip onClick={onOpenSettings}>{pluralise(t, language, 'decks', rules.decks)}</Chip>
           <Chip onClick={onOpenSettings}>{rules.hitSoft17 ? 'H17' : 'S17'}</Chip>
           <Chip onClick={onOpenSettings}>
             {rules.blackjackPayout === 1.5 ? '3:2' : rules.blackjackPayout === 1.2 ? '6:5' : '1:1'}
           </Chip>
           {rules.doubleAfterSplit && <Chip onClick={onOpenSettings}>DAS</Chip>}
-          {rules.surrender !== 'none' && <Chip onClick={onOpenSettings}>Surrender</Chip>}
+          {rules.surrender !== 'none' && <Chip onClick={onOpenSettings}>{t('rules.surrender')}</Chip>}
           {!rules.peek && <Chip onClick={onOpenSettings}>ENHC</Chip>}
         </div>
       </Card>
@@ -207,6 +247,7 @@ export function TableScreen({ onOpenSettings }: { onOpenSettings: () => void }) 
           onFocus={() => table.setFocus({ kind: 'dealer' })}
           onRemove={() => table.removeLast({ kind: 'dealer' })}
           minSlots={1}
+          t={t}
         />
 
         {table.hands.map((hand, index) => (
@@ -217,6 +258,7 @@ export function TableScreen({ onOpenSettings }: { onOpenSettings: () => void }) 
             focused={table.focus.kind === 'hand' && table.focus.index === index}
             onFocus={() => table.setFocus({ kind: 'hand', index })}
             onRemove={() => table.removeLast({ kind: 'hand', index })}
+            t={t}
           />
         ))}
 
@@ -231,15 +273,16 @@ export function TableScreen({ onOpenSettings }: { onOpenSettings: () => void }) 
               onRemove={() => table.removeLast({ kind: 'other', index })}
               minSlots={0}
               showTotal={false}
+              t={t}
             />
           ))}
       </div>
 
-      <RecommendationCard analysis={analysis} t={t} numberFormat={numberFormat} />
-      <ProbabilityPanel analysis={analysis} t={t} numberFormat={numberFormat} />
-      <ActionTable analysis={analysis} t={t} numberFormat={numberFormat} />
-      <NextCardPanel analysis={analysis} t={t} numberFormat={numberFormat} />
-      <DeckTrackerPanel analysis={analysis} t={t} compact />
+      <RecommendationCard analysis={analysis} t={t} numberFormat={numberFormat} showCodes={showActionCodes} />
+      {panels.probabilities && <ProbabilityPanel analysis={analysis} t={t} numberFormat={numberFormat} />}
+      {panels.actions && <ActionTable analysis={analysis} t={t} numberFormat={numberFormat} />}
+      {panels.nextCard && <NextCardPanel analysis={analysis} t={t} numberFormat={numberFormat} />}
+      {panels.deck && <DeckTrackerPanel analysis={analysis} t={t} compact />}
       {showCounting && <CountPanel count={count} t={t} advanced={advanced} />}
       {advanced && <AdvancedPanel analysis={analysis} t={t} numberFormat={numberFormat} />}
 
@@ -306,7 +349,23 @@ export function TableScreen({ onOpenSettings }: { onOpenSettings: () => void }) 
         <Row label={t('table.bet')}>
           <NumberField value={table.bet} onChange={(value) => table.setBet(value)} min={0} step={5} />
         </Row>
-        <div className="mt-3 grid grid-cols-2 gap-2">
+
+        {availableActions.length > 0 && (
+          <div className="mt-2">
+            <div className="text-[15px]">{t('table.whatYouDid')}</div>
+            <p className="hint mt-1">{t('table.whatYouDidHint')}</p>
+            <div className="scroll-x mt-2.5 flex gap-1.5">
+              {availableActions.map((action) => (
+                <Chip key={action} active={actionTaken === action} onClick={() => setActionTaken(action)}>
+                  {t(actionKey(action))}
+                  {action === recommended ? ' ★' : ''}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="mt-4 grid grid-cols-2 gap-2">
           <Button variant="primary" onClick={() => recordResult('win')}>
             {t('table.result.win')}
           </Button>
