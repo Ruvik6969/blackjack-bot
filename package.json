@@ -12,6 +12,9 @@
     "apps/*"
   ],
   "scripts": {
+    "postinstall": "node scripts/postinstall.mjs",
+    "//start": "Entry point for hosts that build from the repo root. Picks the app from SERVICE (backend | bot | frontend).",
+    "start": "node scripts/start.mjs",
     "dev": "concurrently -n frontend,backend,bot -c cyan,green,magenta \"npm:dev:frontend\" \"npm:dev:backend\" \"npm:dev:bot\"",
     "dev:app": "concurrently -n frontend,backend -c cyan,green \"npm:dev:frontend\" \"npm:dev:backend\"",
     "dev:frontend": "npm run dev --workspace @bja/frontend",
